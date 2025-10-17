@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:15
+    container_name: jwt-db
+    environment:
+      POSTGRES_DB: jwtdb
+      POSTGRES_USER: jwtuser
+      POSTGRES_PASSWORD: jwtpass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    ports:
+      - "5432:5432"
+    healthcheck:   
+      test: ["CMD-SHELL", "pg_isready -U jwtuser -d jwtdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  app:
+    build: .
+    container_name: jwt-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/jwtdb
+      SPRING_DATASOURCE_USERNAME: jwtuser
+      SPRING_DATASOURCE_PASSWORD: jwtpass
+      APP_JWT_SECRET: verylongsecretkeymustbeatenoughlengthandkeepsafe
+      APP_JWT_EXPIRATION_MS: 900000        # 15 minutes
+      APP_REFRESH_EXPIRATION_MS: 1209600000 # 14 days
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
